@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>От Бомжа До Богача</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        :root {
+            --bg-color: #11141a;
+            --container-bg: #1b202c;
+            --accent-color: #ff9f43;
+            --text-color: #ffffff;
+            --text-secondary: #8b9bb4;
+            --success-color: #10ac84;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            overflow: hidden;
+        }
+
+        /* Главный контейнер */
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            justify-content: space-between;
+        }
+
+        /* Шапка */
+        .header {
+            padding: 15px;
+            text-align: center;
+            background: var(--container-bg);
+            border-bottom: 2px solid #283046;
+        }
+        .status-title {
+            font-size: 1.4rem;
+            font-weight: bold;
+            color: var(--accent-color);
+            text-shadow: 0 0 10px rgba(255, 159, 67, 0.3);
+        }
+        .balance-container {
+            font-size: 2.2rem;
+            font-weight: 800;
+            margin-top: 5px;
+        }
+
+        /* Экраны (Вкладки) */
+        .screen {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex-grow: 1;
+            padding: 20px;
+            overflow-y: auto;
+        }
+        .screen.active {
+            display: flex;
+        }
+
+        /* Зона ТАПА (Главная) */
+        .click-area {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 100%;
+            height: 250px;
+        }
+        .tappable-object {
+            width: 200px;
+            height: 200px;
+            background: radial-gradient(circle, #2e384e 0%, #1b202c 100%);
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 5rem;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5), inset 0 0 20px rgba(255,255,255,0.05);
+            cursor: pointer;
+            transition: transform 0.05s ease;
+            border: 4px solid #2e384e;
+        }
+        .tappable-object:active {
+            transform: scale(0.95);
+        }
+        .stats-flow {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            margin-top: 15px;
+        }
+
+        /* Стили списков прокачек и заданий */
+        .upgrade-list, .task-list {
+            width: 100%;
+            max-width: 400px;
+        }
+        .item-card {
+            background: var(--container-bg);
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border: 1px solid #283046;
+        }
+        .item-info {
+            display: flex;
+            flex-direction: column;
+        }
+        .item-name {
+            font-weight: bold;
+            font-size: 1.1rem;
+        }
+        .item-desc {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+        .btn-buy {
+            background-color: var(--accent-color);
+            color: #000;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .btn-buy:disabled {
+            background-color: #414c65;
+            color: var(--text-secondary);
+        }
+
+        /* Вкладка Профиль */
+        .profile-card {
+            background: var(--container-bg);
+            border-radius: 16px;
+            padding: 25px;
+            text-align: center;
+            max-width: 320px;
+            border: 1px solid #283046;
+        }
+        .dev-tag {
+            background: rgba(255, 159, 67, 0.1);
+            color: var(--accent-color);
+            padding: 6px 12px;
+            border-radius: 20px;
+            display: inline-block;
+            margin-top: 15px;
+            font-weight: bold;
+            text-decoration: none;
+        }
+
+        /* Навигация (Нижнее меню) */
+        .nav-bar {
+            display: flex;
+            background: var(--container-bg);
+            border-top: 2px solid #283046;
+            padding: 10px 0;
+        }
+        .nav-item {
+            flex: 1;
+            text-align: center;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .nav-item.active {
+            color: var(--accent-color);
+            font-weight: bold;
+        }
+        .nav-icon {
+            font-size: 1.3rem;
+        }
+
+        /* Анимация всплывающего урона/кликов */
+        .floating-text {
+            position: absolute;
+            color: var(--accent-color);
+            font-weight: 900;
+            font-size: 1.5rem;
+            pointer-events: none;
+            animation: floatUp 0.6s ease-out forwards;
+        }
+        @keyframes floatUp {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            100% { transform: translateY(-80px) scale(0.8); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <!-- Шапка: статус и баланс -->
+        <div class="header">
+            <div class="status-title" id="player-status">Статус: Бомж 🪵</div>
+            <div class="balance-container"><span id="balance">0</span> ₽</div>
+        </div>
+
+        <!-- ЭКРАН 1: Тапалка -->
+        <div class="screen active" id="screen-clicker">
+            <div class="click-area" id="click-zone">
+                <div class="tappable-object" id="tap-btn">🍞</div>
+            </div>
+            <div class="stats-flow">
+                За клик: +<span id="click-power">1</span>₽ | Пассивный доход: +<span id="pasha-income">0</span>₽/с
+            </div>
+        </div>
+
+        <!-- ЭКРАН 2: Прокачки -->
+        <div class="screen" id="screen-upgrades">
+            <div class="upgrade-list">
+                <div class="item-card">
+                    <div class="item-info">
+                        <span class="item-name">Улучшить Еду 🌭</span>
+                        <span class="item-desc">Дает +1 ₽ за клик</span>
+                    </div>
+                    <button class="btn-buy" id="up-click-btn" onclick="buyClickUpgrade()">50 ₽</button>
+                </div>
+                <div class="item-card">
+                    <div class="item-info">
+                        <span class="item-name">Сбор бутылок 🍾</span>
+                        <span class="item-desc">+2 ₽ в сек. пассивно</span>
+                    </div>
+                    <button class="btn-buy" id="up-passive-btn" onclick="buyPassiveUpgrade()">200 ₽</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ЭКРАН 3: Задания -->
+        <div class="screen" id="screen-tasks">
+            <div class="task-list">
+                <div class="item-card" id="task-card-1">
+                    <div class="item-info">
+                        <span class="item-name">Подписаться на канал</span>
+                        <span class="item-desc">Награда: +500 ₽</span>
+                    </div>
+                    <button class="btn-buy" onclick="completeTask(1, 500)">Выполнить</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ЭКРАН 4: Профиль -->
+        <div class="screen" id="screen-profile">
+            <div class="profile-card">
+                <h2>Твой Аккаунт</h2>
+                <p>Ты на пути к успеху. Не останавливайся на достигнутом!</p>
+                <hr style="border-color: #283046;">
+                <p style="font-size: 0.9rem; color: var(--text-secondary);">Бот доступен всем желающим бесплатно!</p>
+                <a href="https://t.me/MALOYYY" class="dev-tag" target="_blank">Разработчик: @MALOYYY</a>
+            </div>
+        </div>
+
+        <!-- Нижнее меню навигации -->
+        <div class="nav-bar">
+            <div class="nav-item active" onclick="switchScreen('clicker', this)">
+                <span class="nav-icon">🛒</span><span>Тапать</span>
+            </div>
+            <div class="nav-item" onclick="switchScreen('upgrades', this)">
+                <span class="nav-icon">⚡</span><span>Прокачка</span>
+            </div>
+            <div class="nav-item" onclick="switchScreen('tasks', this)">
+                <span class="nav-icon">📋</span><span>Задания</span>
+            </div>
+            <div class="nav-item" onclick="switchScreen('profile', this)">
+                <span class="nav-icon">👤</span><span>Профиль</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Инициализация Telegram Web App SDK
+        const tg = window.Telegram.WebApp;
+        tg.expand(); // Расширяем на весь экран смартфона
+
+        // Игровые переменные
+        let balance = 0;
+        let clickPower = 1;
+        let passiveIncome = 0;
+        
+        let clickUpgradeCost = 50;
+        let passiveUpgradeCost = 200;
+
+        // Массив статусов в зависимости от баланса
+        const statuses = [
+            { limit: 0, title: "Статус: Бомж 🪵", item: "🍞" },
+            { limit: 500, title: "Статус: Попрошайка 📦", item: "🍜" },
+            { limit: 2500, title: "Статус: Работяга 🛠️", item: "🌭" },
+            { limit: 10000, title: "Статус: Менеджер 👔", item: "🍕" },
+            { limit: 50000, title: "Статус: Бизнесмен 🕶️", item: "🥩" },
+            { limit: 250000, title: "Статус: Богач 💎", item: "🦞" }
+        ];
+
+        // Элементы UI
+        const balanceEl = document.getElementById('balance');
+        const clickPowerEl = document.getElementById('click-power');
+        const pashaIncomeEl = document.getElementById('pasha-income');
+        const playerStatusEl = document.getElementById('player-status');
+        const tapBtnEl = document.getElementById('tap-btn');
+        const clickZone = document.getElementById('click-zone');
+
+        // Клик по объекту
+        tapBtnEl.addEventListener('click', (e) => {
+            balance += clickPower;
+            updateUI();
+            createFloatingText(e);
+        });
+
+        // Создание вылетающих цифр денег при клике
+        function createFloatingText(e) {
+            const rect = clickZone.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+
+            const text = document.createElement('div');
+            text.classList.add('floating-text');
+            text.innerText = `+${clickPower}₽`;
+            text.style.left = `${x}px`;
+            text.style.top = `${y}px`;
+
+            clickZone.appendChild(text);
+
+            setTimeout(() => {
+                text.remove();
+            }, 600);
+        }
+
+        // Покупка апгрейда клика
+        function buyClickUpgrade() {
+            if (balance >= clickUpgradeCost) {
+                balance -= clickUpgradeCost;
+                clickPower += 1;
+                clickUpgradeCost = Math.round(clickUpgradeCost * 1.5);
+                document.getElementById('up-click-btn').innerText = `${clickUpgradeCost} ₽`;
+                updateUI();
+            }
+        }
+
+        // Покупка пассивного дохода
+        function buyPassiveUpgrade() {
+            if (balance >= passiveUpgradeCost) {
+                balance -= passiveUpgradeCost;
+                passiveIncome += 2;
+                passiveUpgradeCost = Math.round(passiveUpgradeCost * 1.6);
+                document.getElementById('up-passive-btn').innerText = `${passiveUpgradeCost} ₽`;
+                updateUI();
+            }
+        }
+
+        // Выполнение заданий
+        function completeTask(taskId, reward) {
+            balance += reward;
+            document.getElementById(`task-card-${taskId}`).remove();
+            updateUI();
+            alert(`Задание выполнено! Получено +${reward} ₽`);
+        }
+
+        // Обновление интерфейса и проверка статуса
+        function updateUI() {
+            balanceEl.innerText = balance;
+            clickPowerEl.innerText = clickPower;
+            pashaIncomeEl.innerText = passiveIncome;
+
+            // Проверка доступности кнопок апгрейда
+            document.getElementById('up-click-btn').disabled = balance < clickUpgradeCost;
+            document.getElementById('up-passive-btn').disabled = balance < passiveUpgradeCost;
+
+            // Динамический статус и изменение кликабельного предмета
+            let currentStatus = statuses[0];
+            for (let i = 0; i < statuses.length; i++) {
+                if (balance >= statuses[i].limit) {
+                    currentStatus = statuses[i];
+                }
+            }
+            playerStatusEl.innerText = currentStatus.title;
+            tapBtnEl.innerText = currentStatus.item;
+        }
+
+        // Переключение вкладок (экранов)
+        function switchScreen(screenId, navItem) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            
+            document.getElementById(`screen-${screenId}`).classList.add('active');
+            navItem.classList.add('active');
+        }
+
+        // Ежесекундный пассивный доход
+        setInterval(() => {
+            if (passiveIncome > 0) {
+                balance += passiveIncome;
+                updateUI();
+            }
+        }, 1000);
+
+        // Первичный запуск
+        updateUI();
+    </script>
+</body>
+</html>
